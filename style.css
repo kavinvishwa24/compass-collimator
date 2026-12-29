@@ -126,6 +126,16 @@ body {
   background: linear-gradient(90deg, #d4a657, #f2cf84);
 }
 
+.battery-fill.low {
+  background: linear-gradient(90deg, #c94c38, #f07b62);
+  animation: bat-pulse 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes bat-pulse {
+  from { opacity: 0.6; }
+  to { opacity: 1; }
+}
+
 .mono {
   font-family: "Consolas", "Courier New", monospace;
 }

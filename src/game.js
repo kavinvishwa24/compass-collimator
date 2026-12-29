@@ -138,6 +138,8 @@
     batDash: 100,   // Battery A: high-speed dash propulsion
     batBeam: 100,   // Battery B: collimator particle beam
     dashing: false,
+    dashTimer: 0,
+    dashCooldown: 0,
     wakeTimer: 0,
     beamEmitTimer: 0,
   };
@@ -286,9 +288,11 @@
     }
     if (dom.batDashFill) {
       dom.batDashFill.style.width = `${Math.round(player.batDash)}%`;
+      dom.batDashFill.classList.toggle("low", player.batDash < 25);
     }
     if (dom.batBeamFill) {
       dom.batBeamFill.style.width = `${Math.round(player.batBeam)}%`;
+      dom.batBeamFill.classList.toggle("low", player.batBeam < 25);
     }
     dom.hudTime.textContent = formatTime(state.levelTime);
     dom.btnMute.textContent = audio.enabled ? "SFX ON" : "SFX OFF";
@@ -584,13 +588,31 @@
     if (input.keys.has("KeyA") || input.keys.has("ArrowLeft")) mx -= 1;
     if (input.keys.has("KeyD") || input.keys.has("ArrowRight")) mx += 1;
 
+    // Cooldown-gated impulse dash (Shift key) with energy cost & visual burst
+    player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+    if (player.dashTimer > 0) {
+      player.dashTimer = Math.max(0, player.dashTimer - dt);
+      player.dashing = true;
+    } else {
+      player.dashing = false;
+    }
+
     const wantDash = input.keys.has("ShiftLeft") || input.keys.has("ShiftRight");
     const isMoving = mx !== 0 || my !== 0;
-    player.dashing = wantDash && isMoving && player.batDash > 2;
 
-    if (player.dashing) {
-      player.batDash = Math.max(0, player.batDash - 38 * dt);
-    } else {
+    if (wantDash && isMoving && player.dashCooldown <= 0 && player.batDash >= 22) {
+      const dLen = Math.hypot(mx, my);
+      const dx = mx / dLen;
+      const dy = my / dLen;
+      player.batDash = Math.max(0, player.batDash - 24);
+      player.dashTimer = 0.22;
+      player.dashCooldown = 0.75;
+      player.dashing = true;
+      player.vx = dx * player.speed * 2.75;
+      player.vy = dy * player.speed * 2.75;
+      state.ripples.push({ x: player.x, y: player.y, r: 10, maxR: 48, life: 0.35, maxLife: 0.35 });
+      audio.tone(240, 0.14, "sawtooth", 0.03);
+    } else if (!player.dashing) {
       // Recover dash battery faster during calm, controlled sailing
       player.batDash = Math.min(100, player.batDash + (isMoving ? 14 : 22) * dt);
     }
