@@ -87,6 +87,12 @@
     playTick() {
       this.tone(920, 0.04, "sine", 0.015);
     },
+    playBump() {
+      this.tone(110, 0.12, "triangle", 0.05);
+    },
+    playStormBlock() {
+      this.tone(165, 0.09, "sawtooth", 0.025);
+    },
   };
 
   // --- Viewport / Sizing ---
@@ -120,6 +126,8 @@
     particles: [],
     ripples: [],
     lastTickTime: 0,
+    lastBumpTime: 0,
+    lastStormBlockTime: 0,
     activeLockId: null,
   };
 
@@ -703,6 +711,13 @@
         player.y = s.cy + plx * rsin + ply * rcos;
         player.vx *= 0.85;
         player.vy *= 0.85;
+
+        // Visual & audio feedback on shoal collision (cooldown-throttled)
+        if (state.elapsed - state.lastBumpTime > 0.28) {
+          state.lastBumpTime = state.elapsed;
+          audio.playBump();
+          state.ripples.push({ x: player.x, y: player.y, r: 8, maxR: 34, life: 0.3, maxLife: 0.3 });
+        }
       }
     }
 
@@ -850,6 +865,10 @@
         if (dist <= BEAM_RANGE && diff <= effectiveHalfAngle) {
           if (isSegmentBlockedByStorm(player.x, player.y, b.x, b.y)) {
             b.progress = Math.max(0, b.progress - dt * 0.45);
+            if (state.elapsed - state.lastStormBlockTime > 0.22) {
+              state.lastStormBlockTime = state.elapsed;
+              audio.playStormBlock();
+            }
             continue;
           }
           if (player.beamWidth > b.maxBeamWidth) {
