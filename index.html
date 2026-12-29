@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Compass Collimator</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="Compass Collimator ocean chart canvas"></canvas>
+
+      <!-- Top HUD bar -->
+      <header class="hud hud-top" id="hud-top">
+        <div class="hud-group">
+          <div class="badge">
+            <span class="badge-label">CHART</span>
+            <span class="badge-value" id="hud-level">01 / 02</span>
+          </div>
+          <div class="badge">
+            <span class="badge-label">BEACONS</span>
+            <span class="badge-value" id="hud-beacons">0 / 3</span>
+          </div>
+          <div class="badge">
+            <span class="badge-label">BEARING</span>
+            <span class="badge-value mono" id="hud-bearing">000°</span>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <div class="badge">
+            <span class="badge-label">TIME</span>
+            <span class="badge-value mono" id="hud-time">00:00</span>
+          </div>
+          <button class="icon-btn" id="btn-mute" title="Toggle Audio (M)" aria-label="Toggle Audio">SFX ON</button>
+          <button class="icon-btn" id="btn-restart" title="Restart Chart (R)" aria-label="Restart Level">RESTART</button>
+          <button class="icon-btn" id="btn-pause" title="Pause (P)" aria-label="Pause Game">PAUSE</button>
+        </div>
+      </header>
+
+      <!-- Subtle bottom control hint -->
+      <footer class="hud hud-bottom" id="hud-bottom">
+        <span><kbd>WASD</kbd> / <kbd>ARROWS</kbd> Sail</span>
+        <span><kbd>MOUSE</kbd> Aim Collimator</span>
+        <span><kbd>HOLD CLICK</kbd> / <kbd>SPACE</kbd> Align Beam</span>
+        <span><kbd>R</kbd> Restart</span>
+        <span><kbd>1</kbd> <kbd>2</kbd> Charts</span>
+      </footer>
+
+      <!-- Title Overlay -->
+      <div class="overlay" id="overlay-title">
+        <div class="panel">
+          <div class="eyebrow">HYDROGRAPHIC NAVIGATION INSTRUMENT</div>
+          <h1>Compass Collimator</h1>
+          <p class="subtitle">
+            Pilot the survey rig across uncharted waters, aim the optical collimator, and lock
+            every sea beacon onto true bearing.
+          </p>
+          <div class="level-select">
+            <button class="btn btn-primary" id="btn-start">START CHART 01</button>
+            <button class="btn btn-secondary" id="btn-start-2">CHART 02</button>
+          </div>
+          <div class="controls-legend">
+            <div><strong>Move:</strong> WASD / Arrow Keys</div>
+            <div><strong>Aim:</strong> Mouse (or Q / E)</div>
+            <div><strong>Lock Beam:</strong> Hold Left Click or Space</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div class="overlay hidden" id="overlay-pause">
+        <div class="panel">
+          <div class="eyebrow">NAVIGATION HALTED</div>
+          <h2>Paused</h2>
+          <div class="level-select">
+            <button class="btn btn-primary" id="btn-resume">RESUME</button>
+            <button class="btn btn-secondary" id="btn-pause-restart">RESTART CHART</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Level Complete Overlay -->
+      <div class="overlay hidden" id="overlay-level-complete">
+        <div class="panel">
+          <div class="eyebrow">SURVEY COMPLETE</div>
+          <h2 id="complete-title">Chart 01 Calibrated</h2>
+          <p class="subtitle" id="complete-stats">All beacons locked on true bearing.</p>
+          <div class="level-select">
+            <button class="btn btn-primary" id="btn-next-level">NEXT CHART</button>
+            <button class="btn btn-secondary" id="btn-replay-level">REPLAY</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Victory Overlay -->
+      <div class="overlay hidden" id="overlay-victory">
+        <div class="panel">
+          <div class="eyebrow">ALL CHARTS VERIFIED</div>
+          <h2>Expedition Complete</h2>
+          <p class="subtitle" id="victory-stats">Both hydrographic charts have been fully calibrated.</p>
+          <div class="level-select">
+            <button class="btn btn-primary" id="btn-play-again">SAIL AGAIN</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="src/levels.js"></script>
+    <script src="src/game.js"></script>
+  </body>
+</html>
