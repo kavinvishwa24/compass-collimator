@@ -23,6 +23,7 @@
     hudLevel: document.getElementById("hud-level"),
     hudBeacons: document.getElementById("hud-beacons"),
     hudBearing: document.getElementById("hud-bearing"),
+    hudBeam: document.getElementById("hud-beam"),
     hudTime: document.getElementById("hud-time"),
     btnMute: document.getElementById("btn-mute"),
     btnRestart: document.getElementById("btn-restart"),
@@ -129,7 +130,9 @@
     speed: 235,
     drag: 3.4,
     beamActive: false,
+    beamWidth: 1.0, // 0.5 (narrow/fast) .. 2.0 (wide)
     wakeTimer: 0,
+    beamEmitTimer: 0,
   };
 
   // --- Helpers ---
@@ -263,6 +266,9 @@
     dom.hudBeacons.textContent = `${calibratedCount} / ${state.beacons.length}`;
     const deg = angleToCompassDegrees(player.turretAngle);
     dom.hudBearing.textContent = `${String(deg).padStart(3, "0")}° ${degreesToCardinal(deg)}`;
+    if (dom.hudBeam) {
+      dom.hudBeam.textContent = `${player.beamWidth.toFixed(1)}×`;
+    }
     dom.hudTime.textContent = formatTime(state.levelTime);
     dom.btnMute.textContent = audio.enabled ? "SFX ON" : "SFX OFF";
   }
@@ -657,9 +663,39 @@
 
     player.beamActive = input.mouseDown || input.keys.has("Space");
 
+    // Emit traveling parallel beam particles when collimator is firing
+    player.beamEmitTimer -= dt;
+    if (player.beamActive && player.beamEmitTimer <= 0) {
+      player.beamEmitTimer = 0.025;
+      const halfPx = 10 * player.beamWidth;
+      const dirX = Math.cos(player.turretAngle);
+      const dirY = Math.sin(player.turretAngle);
+      const perpX = -dirY;
+      const perpY = dirX;
+      const rayCount = 3;
+      for (let i = 0; i < rayCount; i++) {
+        const lane = ((i / (rayCount - 1)) * 2 - 1) * halfPx;
+        const speed = 520 + Math.random() * 140;
+        const startX = player.x + dirX * 22 + perpX * lane;
+        const startY = player.y + dirY * 22 + perpY * lane;
+        state.particles.push({
+          x: startX,
+          y: startY,
+          vx: dirX * speed,
+          vy: dirY * speed,
+          life: 0.72,
+          maxLife: 0.72,
+          size: 2.0 + Math.random() * 1.4,
+          color: state.activeLockId ? "rgba(130, 255, 228, 0.9)" : "rgba(255, 224, 148, 0.88)",
+        });
+      }
+    }
+
     // 3. Update beacons & collimator beam lock
     let lockedAny = false;
     let calibratedCount = 0;
+    const effectiveHalfAngle = BEAM_HALF_ANGLE * player.beamWidth;
+    const lockSpeedMult = 1.15 - (player.beamWidth - 0.5) * 0.25; // narrower beam locks slightly faster
 
     for (const b of state.beacons) {
       b.pulse += dt * 2.4;
@@ -684,10 +720,10 @@
         const angleToBeacon = Math.atan2(dy, dx);
         const diff = Math.abs(normalizeAngle(angleToBeacon - player.turretAngle));
 
-        if (dist <= BEAM_RANGE && diff <= BEAM_HALF_ANGLE) {
+        if (dist <= BEAM_RANGE && diff <= effectiveHalfAngle) {
           lockedAny = true;
           state.activeLockId = b.id;
-          b.progress = Math.min(1, b.progress + dt / b.requiredTime);
+          b.progress = Math.min(1, b.progress + (dt / b.requiredTime) * lockSpeedMult);
 
           if (state.elapsed - state.lastTickTime > 0.14) {
             state.lastTickTime = state.elapsed;
@@ -863,50 +899,80 @@
   function renderCollimatorBeam() {
     const angle = player.turretAngle;
     const range = BEAM_RANGE;
+    const halfPx = 10 * player.beamWidth;
 
     ctx.save();
     ctx.translate(player.x, player.y);
     ctx.rotate(angle);
 
     if (player.beamActive) {
-      const coneHalf = BEAM_HALF_ANGLE * 1.15;
-      const grad = ctx.createLinearGradient(0, 0, range, 0);
-      if (state.activeLockId) {
-        grad.addColorStop(0, "rgba(91, 208, 179, 0.52)");
-        grad.addColorStop(0.7, "rgba(91, 208, 179, 0.16)");
-        grad.addColorStop(1, "rgba(91, 208, 179, 0)");
-      } else {
-        grad.addColorStop(0, "rgba(242, 207, 132, 0.42)");
-        grad.addColorStop(0.7, "rgba(242, 207, 132, 0.12)");
-        grad.addColorStop(1, "rgba(242, 207, 132, 0)");
-      }
+      const isLocked = Boolean(state.activeLockId);
+      const glowRGB = isLocked ? "91, 208, 179" : "242, 207, 132";
+      const coreRGB = isLocked ? "175, 255, 236" : "255, 238, 185";
 
+      ctx.globalCompositeOperation = "lighter";
+
+      // Soft outer atmospheric bloom
+      const bloomGrad = ctx.createLinearGradient(0, 0, range, 0);
+      bloomGrad.addColorStop(0, `rgba(${glowRGB}, 0.28)`);
+      bloomGrad.addColorStop(0.65, `rgba(${glowRGB}, 0.1)`);
+      bloomGrad.addColorStop(1, `rgba(${glowRGB}, 0)`);
+      ctx.fillStyle = bloomGrad;
+      ctx.fillRect(16, -halfPx * 2.2, range - 16, halfPx * 4.4);
+
+      // Parallel collimated core ribbon
+      const coreGrad = ctx.createLinearGradient(0, 0, range, 0);
+      coreGrad.addColorStop(0, `rgba(${glowRGB}, 0.34)`);
+      coreGrad.addColorStop(0.8, `rgba(${glowRGB}, 0.12)`);
+      coreGrad.addColorStop(1, `rgba(${glowRGB}, 0)`);
+      ctx.fillStyle = coreGrad;
+      ctx.fillRect(18, -halfPx, range - 18, halfPx * 2);
+
+      // Crisp parallel rays traveling outward
+      const rayOffsets = [-halfPx, -halfPx * 0.5, 0, halfPx * 0.5, halfPx];
+      const dashOffset = -(state.elapsed * 320);
+      for (let i = 0; i < rayOffsets.length; i++) {
+        const y = rayOffsets[i];
+        const isCenter = i === 2;
+        ctx.beginPath();
+        ctx.moveTo(20, y);
+        ctx.lineTo(range, y);
+        ctx.strokeStyle = isCenter
+          ? `rgba(${coreRGB}, 0.92)`
+          : `rgba(${glowRGB}, 0.55)`;
+        ctx.lineWidth = isCenter ? 2.1 : 1.15;
+        if (!isCenter) {
+          ctx.setLineDash([28, 18]);
+          ctx.lineDashOffset = dashOffset + i * 11;
+        } else {
+          ctx.setLineDash([]);
+        }
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // Emitter aperture glow
+      const muzzleGrad = ctx.createRadialGradient(22, 0, 1, 22, 0, 18 * Math.min(1.4, player.beamWidth));
+      muzzleGrad.addColorStop(0, `rgba(${coreRGB}, 0.95)`);
+      muzzleGrad.addColorStop(0.45, `rgba(${glowRGB}, 0.45)`);
+      muzzleGrad.addColorStop(1, `rgba(${glowRGB}, 0)`);
+      ctx.fillStyle = muzzleGrad;
       ctx.beginPath();
-      ctx.moveTo(12, 0);
-      ctx.lineTo(range, -Math.tan(coneHalf) * range);
-      ctx.lineTo(range, Math.tan(coneHalf) * range);
-      ctx.closePath();
-      ctx.fillStyle = grad;
+      ctx.arc(22, 0, 18 * Math.min(1.4, player.beamWidth), 0, Math.PI * 2);
       ctx.fill();
 
-      // Center optical hairline
-      ctx.beginPath();
-      ctx.moveTo(12, 0);
-      ctx.lineTo(range, 0);
-      ctx.strokeStyle = state.activeLockId
-        ? "rgba(160, 255, 232, 0.9)"
-        : "rgba(242, 207, 132, 0.72)";
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
+      ctx.globalCompositeOperation = "source-over";
     } else {
-      // Passive dashed sightline for easy aiming
-      ctx.beginPath();
+      // Passive parallel dashed sightlines reflecting current beam width
       ctx.setLineDash([6, 8]);
-      ctx.moveTo(22, 0);
-      ctx.lineTo(210, 0);
-      ctx.strokeStyle = "rgba(242, 207, 132, 0.28)";
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
+      ctx.strokeStyle = "rgba(242, 207, 132, 0.25)";
+      ctx.lineWidth = 1.1;
+      for (const y of [-halfPx, halfPx]) {
+        ctx.beginPath();
+        ctx.moveTo(22, y);
+        ctx.lineTo(190, y);
+        ctx.stroke();
+      }
       ctx.setLineDash([]);
     }
 
@@ -1101,6 +1167,12 @@
     } else if (e.code === "KeyM") {
       audio.enabled = !audio.enabled;
       updateHUD();
+    } else if (e.code === "BracketLeft") {
+      player.beamWidth = clamp(+(player.beamWidth - 0.1).toFixed(1), 0.5, 2.0);
+      updateHUD();
+    } else if (e.code === "BracketRight") {
+      player.beamWidth = clamp(+(player.beamWidth + 0.1).toFixed(1), 0.5, 2.0);
+      updateHUD();
     } else if (e.code === "Digit1") {
       state.totalTime = 0;
       loadLevel(0, "playing");
@@ -1130,6 +1202,17 @@
   window.addEventListener("mouseup", (e) => {
     if (e.button === 0) input.mouseDown = false;
   });
+
+  window.addEventListener(
+    "wheel",
+    (e) => {
+      if (state.mode !== "playing") return;
+      const delta = e.deltaY < 0 ? 0.1 : -0.1;
+      player.beamWidth = clamp(+(player.beamWidth + delta).toFixed(1), 0.5, 2.0);
+      updateHUD();
+    },
+    { passive: true }
+  );
 
   // Button bindings
   dom.btnStart.addEventListener("click", () => {
