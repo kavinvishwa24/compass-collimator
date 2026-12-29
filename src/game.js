@@ -1059,6 +1059,27 @@
     // 6. Collimator beam (behind turret)
     renderCollimatorBeam();
 
+    // 6b. Multi-node navigation network lines connecting calibrated nodes
+    if (state.beacons.length > 1) {
+      ctx.save();
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < state.beacons.length - 1; i++) {
+        const a = state.beacons[i];
+        const b = state.beacons[i + 1];
+        const activeLink = a.calibrated && b.calibrated;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.setLineDash(activeLink ? [] : [6, 8]);
+        ctx.strokeStyle = activeLink
+          ? "rgba(91, 208, 179, 0.55)"
+          : "rgba(212, 166, 87, 0.16)";
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     // 6. Sea beacons
     for (const b of state.beacons) {
       renderBeacon(b);
