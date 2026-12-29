@@ -27,6 +27,7 @@
     hudScore: document.getElementById("hud-score"),
     batDashFill: document.getElementById("bat-dash-fill"),
     batBeamFill: document.getElementById("bat-beam-fill"),
+    hudStorm: document.getElementById("hud-storm"),
     hudTime: document.getElementById("hud-time"),
     btnMute: document.getElementById("btn-mute"),
     btnRestart: document.getElementById("btn-restart"),
@@ -47,16 +48,55 @@
     btnPlayAgain: document.getElementById("btn-play-again"),
   };
 
-  // --- Optional Web Audio synthesizer ---
+  // --- Optional Web Audio synthesizer & ocean ambience ---
   const audio = {
     ctx: null,
     enabled: true,
+    ambienceGain: null,
     unlock() {
       if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        this.startOceanAmbience();
       }
       if (this.ctx && this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => {});
+      }
+    },
+    startOceanAmbience() {
+      if (!this.ctx || this.ambienceGain) return;
+      const sampleRate = this.ctx.sampleRate;
+      const length = sampleRate * 2;
+      const buffer = this.ctx.createBuffer(1, length, sampleRate);
+      const data = buffer.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        // Soft brownian/oceanic low-frequency wash
+        data[i] = (last + 0.02 * white) / 1.02;
+        last = data[i];
+        data[i] *= 2.4;
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+      noise.loop = true;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 340;
+
+      const gain = this.ctx.createGain();
+      gain.gain.value = this.enabled ? 0.04 : 0;
+      this.ambienceGain = gain;
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start();
+    },
+    setEnabled(val) {
+      this.enabled = val;
+      if (this.ambienceGain && this.ctx) {
+        this.ambienceGain.gain.setTargetAtTime(val ? 0.04 : 0, this.ctx.currentTime, 0.12);
       }
     },
     tone(freq, duration = 0.16, type = "sine", gainVal = 0.06) {
@@ -92,6 +132,9 @@
     },
     playStormBlock() {
       this.tone(165, 0.09, "sawtooth", 0.025);
+    },
+    playLowBattery() {
+      this.tone(520, 0.07, "square", 0.022);
     },
   };
 
@@ -322,6 +365,12 @@
     if (dom.batBeamFill) {
       dom.batBeamFill.style.width = `${Math.round(player.batBeam)}%`;
       dom.batBeamFill.classList.toggle("low", player.batBeam < 25);
+    }
+    if (dom.hudStorm) {
+      const hasWarn = state.storms.some((st) => st.phase === "warn");
+      const hasStorm = state.storms.length > 0;
+      dom.hudStorm.textContent = hasWarn ? "SHIFT!" : hasStorm ? "ACTIVE" : "CLEAR";
+      dom.hudStorm.style.color = hasWarn ? "#f2a85c" : hasStorm ? "#c9a6f0" : "#5bd0b3";
     }
     dom.hudTime.textContent = formatTime(state.levelTime);
     dom.btnMute.textContent = audio.enabled ? "SFX ON" : "SFX OFF";
@@ -1471,7 +1520,7 @@
       state.mode = state.mode === "playing" ? "paused" : "playing";
       updateOverlays();
     } else if (e.code === "KeyM") {
-      audio.enabled = !audio.enabled;
+      audio.setEnabled(!audio.enabled);
       updateHUD();
     } else if (e.code === "BracketLeft") {
       player.beamWidth = clamp(+(player.beamWidth - 0.1).toFixed(1), 0.5, 2.0);
@@ -1533,7 +1582,7 @@
   });
   dom.btnMute.addEventListener("click", () => {
     audio.unlock();
-    audio.enabled = !audio.enabled;
+    audio.setEnabled(!audio.enabled);
     updateHUD();
   });
   dom.btnRestart.addEventListener("click", () => {
