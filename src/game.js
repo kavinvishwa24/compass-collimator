@@ -268,8 +268,8 @@
       pulse: Math.random() * Math.PI * 2,
     }));
 
-    // Shifting Declination Storms (1 on Chart 01, 2 on Chart 02)
-    const stormCount = level.id === 1 ? 1 : 2;
+    // Level 1 is a calm guided beginner training stage with NO storms
+    const stormCount = level.id === 1 ? 0 : 2;
     state.storms = [];
     for (let i = 0; i < stormCount; i++) {
       const sx = (0.34 + i * 0.32) * view.width;
@@ -1061,6 +1061,34 @@
 
     // 7. PlayerRig (hull + brass optical collimator)
     renderPlayerRig();
+
+    // 8. Subtle guided training hint bar on Level 1
+    if (state.mode === "playing" && currentLevel().id === 1) {
+      const done = state.beacons.filter((b) => b.calibrated).length;
+      const hint =
+        done === 0
+          ? "TRAINING: Aim azimuth needle at N-01 · Narrow beam ≤1.2× (Scroll / [ ]) · Hold Click / Space"
+          : done === 1
+            ? "GREAT! Now calibrate E-02 · Keep beam narrow for bonus points"
+            : "FINAL TARGET: Align S-03 to complete Harbor Calibration";
+      ctx.save();
+      ctx.font = "600 12px 'Segoe UI', sans-serif";
+      const tw = ctx.measureText(hint).width + 28;
+      const bx = (w - tw) / 2;
+      const by = 74;
+      ctx.fillStyle = "rgba(9, 25, 34, 0.78)";
+      ctx.strokeStyle = "rgba(212, 166, 87, 0.4)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, tw, 28, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#f2cf84";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(hint, w / 2, by + 14);
+      ctx.restore();
+    }
   }
 
   function renderStorms() {
