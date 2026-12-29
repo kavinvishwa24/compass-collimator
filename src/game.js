@@ -272,53 +272,81 @@
     chartCtx.clearRect(0, 0, w, h);
 
     // 1. Bathymetric radial ocean gradient
-    const bgGrad = chartCtx.createRadialGradient(w * 0.5, h * 0.48, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+    const bgGrad = chartCtx.createRadialGradient(
+      w * 0.5,
+      h * 0.48,
+      40,
+      w * 0.5,
+      h * 0.5,
+      Math.max(w, h) * 0.74
+    );
     bgGrad.addColorStop(0, t.shallow);
     bgGrad.addColorStop(0.55, t.mid);
     bgGrad.addColorStop(1, t.deep);
     chartCtx.fillStyle = bgGrad;
     chartCtx.fillRect(0, 0, w, h);
 
-    // 2. Latitude / Longitude graticule
-    const step = Math.max(72, Math.min(110, Math.floor(Math.min(w, h) / 7)));
-    chartCtx.strokeStyle = "rgba(240, 230, 206, 0.055)";
+    // 2. Latitude / Longitude navigation grid with subtle degree labels
+    const margin = 16;
+    const step = Math.max(80, Math.min(115, Math.floor(Math.min(w, h) / 6.8)));
+    chartCtx.strokeStyle = "rgba(240, 230, 206, 0.065)";
     chartCtx.lineWidth = 1;
     chartCtx.beginPath();
-    for (let x = step; x < w; x += step) {
-      chartCtx.moveTo(x, 0);
-      chartCtx.lineTo(x, h);
+    for (let x = margin + step; x < w - margin; x += step) {
+      chartCtx.moveTo(x, margin);
+      chartCtx.lineTo(x, h - margin);
     }
-    for (let y = step; y < h; y += step) {
-      chartCtx.moveTo(0, y);
-      chartCtx.lineTo(w, y);
+    for (let y = margin + step; y < h - margin; y += step) {
+      chartCtx.moveTo(margin, y);
+      chartCtx.lineTo(w - margin, y);
     }
     chartCtx.stroke();
 
-    // 3. Large background compass rose & rhumb lines
+    // Subtle lat/lon tick labels along the inner neatline
+    chartCtx.fillStyle = "rgba(212, 166, 87, 0.42)";
+    chartCtx.font = "600 9px 'Consolas', monospace";
+    chartCtx.textAlign = "center";
+    chartCtx.textBaseline = "middle";
+    let lonIdx = 0;
+    for (let x = margin + step; x < w - margin - 20; x += step) {
+      const lon = 72 - lonIdx * 1;
+      chartCtx.fillText(`${lon}°W`, x, h - margin - 9);
+      lonIdx++;
+    }
+    let latIdx = 0;
+    chartCtx.textAlign = "left";
+    for (let y = margin + step; y < h - margin - 20; y += step) {
+      const lat = 44 - latIdx * 1;
+      chartCtx.fillText(`${lat}°N`, margin + 8, y);
+      latIdx++;
+    }
+
+    // 3. Ornate cartographer compass rose & rhumb lines
     const roseX = w * 0.5;
     const roseY = h * 0.5;
-    const roseR = Math.min(w, h) * 0.36;
+    const roseR = Math.min(w, h) * 0.35;
 
     chartCtx.save();
     chartCtx.translate(roseX, roseY);
 
-    // Rhumb lines radiating outward
+    // Rhumb lines radiating outward across the chart
     chartCtx.strokeStyle = t.grid;
     chartCtx.lineWidth = 1;
     for (let i = 0; i < 16; i++) {
       const a = (i * Math.PI) / 8;
       chartCtx.beginPath();
-      chartCtx.moveTo(Math.cos(a) * 30, Math.sin(a) * 30);
+      chartCtx.moveTo(Math.cos(a) * 28, Math.sin(a) * 28);
       chartCtx.lineTo(Math.cos(a) * Math.max(w, h), Math.sin(a) * Math.max(w, h));
       chartCtx.stroke();
     }
 
     // Concentric calibration rings
-    [0.45, 0.78, 1.0].forEach((scale, idx) => {
+    [0.42, 0.72, 0.96, 1.0].forEach((scale, idx) => {
       chartCtx.beginPath();
       chartCtx.arc(0, 0, roseR * scale, 0, Math.PI * 2);
-      chartCtx.strokeStyle = idx === 2 ? "rgba(212, 166, 87, 0.24)" : "rgba(212, 166, 87, 0.13)";
-      chartCtx.lineWidth = idx === 2 ? 1.5 : 1;
+      chartCtx.strokeStyle =
+        idx >= 2 ? "rgba(212, 166, 87, 0.28)" : "rgba(212, 166, 87, 0.13)";
+      chartCtx.lineWidth = idx === 3 ? 1.5 : 1;
       chartCtx.stroke();
     });
 
@@ -327,64 +355,136 @@
       const a = ((deg - 90) * Math.PI) / 180;
       const major = deg % 30 === 0;
       const mid = deg % 15 === 0;
-      const len = major ? 12 : mid ? 7 : 4;
+      const len = major ? 13 : mid ? 8 : 4;
       chartCtx.beginPath();
       chartCtx.moveTo(Math.cos(a) * (roseR - len), Math.sin(a) * (roseR - len));
       chartCtx.lineTo(Math.cos(a) * roseR, Math.sin(a) * roseR);
-      chartCtx.strokeStyle = major ? "rgba(212, 166, 87, 0.35)" : "rgba(212, 166, 87, 0.16)";
+      chartCtx.strokeStyle = major
+        ? "rgba(212, 166, 87, 0.4)"
+        : "rgba(212, 166, 87, 0.16)";
       chartCtx.lineWidth = major ? 1.4 : 1;
       chartCtx.stroke();
+
+      if (deg % 30 === 0 && deg % 90 !== 0) {
+        const lr = roseR + 15;
+        chartCtx.fillStyle = "rgba(240, 230, 206, 0.22)";
+        chartCtx.font = "600 9px 'Consolas', monospace";
+        chartCtx.textAlign = "center";
+        chartCtx.textBaseline = "middle";
+        chartCtx.fillText(`${String(deg).padStart(3, "0")}`, Math.cos(a) * lr, Math.sin(a) * lr);
+      }
+    }
+
+    // 8-point decorative compass star in center
+    const starOuter = roseR * 0.28;
+    const starInner = roseR * 0.08;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 - Math.PI / 2;
+      const isCardinal = i % 2 === 0;
+      const tip = isCardinal ? starOuter : starOuter * 0.68;
+
+      // Light half
+      chartCtx.beginPath();
+      chartCtx.moveTo(0, 0);
+      chartCtx.lineTo(Math.cos(a) * tip, Math.sin(a) * tip);
+      chartCtx.lineTo(Math.cos(a + Math.PI / 8) * starInner, Math.sin(a + Math.PI / 8) * starInner);
+      chartCtx.closePath();
+      chartCtx.fillStyle = isCardinal ? "rgba(212, 166, 87, 0.24)" : "rgba(212, 166, 87, 0.14)";
+      chartCtx.fill();
+
+      // Dark half
+      chartCtx.beginPath();
+      chartCtx.moveTo(0, 0);
+      chartCtx.lineTo(Math.cos(a) * tip, Math.sin(a) * tip);
+      chartCtx.lineTo(Math.cos(a - Math.PI / 8) * starInner, Math.sin(a - Math.PI / 8) * starInner);
+      chartCtx.closePath();
+      chartCtx.fillStyle = isCardinal ? "rgba(240, 230, 206, 0.16)" : "rgba(240, 230, 206, 0.08)";
+      chartCtx.fill();
     }
 
     // Cardinal labels
-    chartCtx.fillStyle = "rgba(240, 230, 206, 0.28)";
+    chartCtx.fillStyle = "rgba(242, 207, 132, 0.42)";
     chartCtx.font = "700 13px 'Segoe UI', sans-serif";
     chartCtx.textAlign = "center";
     chartCtx.textBaseline = "middle";
-    chartCtx.fillText("N", 0, -roseR - 16);
-    chartCtx.fillText("S", 0, roseR + 16);
-    chartCtx.fillText("E", roseR + 16, 0);
-    chartCtx.fillText("W", -roseR - 16, 0);
+    chartCtx.fillText("N", 0, -roseR - 18);
+    chartCtx.fillText("S", 0, roseR + 18);
+    chartCtx.fillText("E", roseR + 18, 0);
+    chartCtx.fillText("W", -roseR - 18, 0);
 
     chartCtx.restore();
 
-    // 4. Bathymetric shoal contours & islands
-    for (const s of state.shoals) {
+    // 4. Organic top-down cartographic islands & bathymetric shoal contours
+    for (let sIdx = 0; sIdx < state.shoals.length; sIdx++) {
+      const s = state.shoals[sIdx];
       chartCtx.save();
       chartCtx.translate(s.cx, s.cy);
       chartCtx.rotate(s.rot || 0);
 
-      // Outer depth contour rings
-      [1.45, 1.2].forEach((scale, idx) => {
+      // Helper for organic island contour path
+      const traceOrganic = (scale, wobbleSeed) => {
+        const pts = 28;
         chartCtx.beginPath();
-        chartCtx.ellipse(0, 0, s.arx * scale, s.ary * scale, 0, 0, Math.PI * 2);
-        chartCtx.strokeStyle = idx === 0 ? t.contour : "rgba(212, 166, 87, 0.18)";
-        chartCtx.setLineDash(idx === 0 ? [5, 7] : []);
-        chartCtx.lineWidth = 1.2;
-        chartCtx.stroke();
-      });
-      chartCtx.setLineDash([]);
+        for (let i = 0; i <= pts; i++) {
+          const theta = (i / pts) * Math.PI * 2;
+          const wob =
+            1 +
+            0.09 * Math.sin(theta * 3 + wobbleSeed) +
+            0.05 * Math.cos(theta * 5 - wobbleSeed * 1.4);
+          const x = Math.cos(theta) * s.arx * scale * wob;
+          const y = Math.sin(theta) * s.ary * scale * wob;
+          if (i === 0) chartCtx.moveTo(x, y);
+          else chartCtx.lineTo(x, y);
+        }
+        chartCtx.closePath();
+      };
 
-      // Solid shoal/island fill
-      chartCtx.beginPath();
-      chartCtx.ellipse(0, 0, s.arx, s.ary, 0, 0, Math.PI * 2);
+      // Deep & mid bathymetry contours
+      traceOrganic(1.52, sIdx * 1.7 + 0.3);
+      chartCtx.strokeStyle = t.contour;
+      chartCtx.setLineDash([5, 7]);
+      chartCtx.lineWidth = 1.2;
+      chartCtx.stroke();
+
+      traceOrganic(1.25, sIdx * 1.7 + 0.2);
+      chartCtx.setLineDash([]);
+      chartCtx.fillStyle = "rgba(92, 168, 178, 0.12)";
+      chartCtx.fill();
+      chartCtx.strokeStyle = "rgba(212, 166, 87, 0.24)";
+      chartCtx.lineWidth = 1.2;
+      chartCtx.stroke();
+
+      // Coastal sand / parchment rim
+      traceOrganic(1.03, sIdx * 1.7);
+      chartCtx.fillStyle = "rgba(214, 192, 142, 0.32)";
+      chartCtx.fill();
+
+      // Solid island terrain fill
+      traceOrganic(0.95, sIdx * 1.7);
       chartCtx.fillStyle = t.land;
       chartCtx.fill();
       chartCtx.strokeStyle = t.landStroke;
-      chartCtx.lineWidth = 2;
+      chartCtx.lineWidth = 1.8;
       chartCtx.stroke();
 
-      // Inner hatch ring
-      chartCtx.beginPath();
-      chartCtx.ellipse(0, 0, s.arx * 0.72, s.ary * 0.72, 0, 0, Math.PI * 2);
-      chartCtx.strokeStyle = "rgba(240, 230, 206, 0.12)";
+      // Inner elevation contour
+      traceOrganic(0.66, sIdx * 1.7 + 0.5);
+      chartCtx.fillStyle = "rgba(56, 86, 78, 0.55)";
+      chartCtx.fill();
+      chartCtx.strokeStyle = "rgba(240, 230, 206, 0.16)";
       chartCtx.lineWidth = 1;
       chartCtx.stroke();
 
-      // Shoal label
+      // Highest ridge contour
+      traceOrganic(0.36, sIdx * 1.7 + 0.9);
+      chartCtx.strokeStyle = "rgba(212, 166, 87, 0.22)";
+      chartCtx.lineWidth = 1;
+      chartCtx.stroke();
+
+      // Island label
       if (s.label) {
         chartCtx.rotate(-(s.rot || 0));
-        chartCtx.fillStyle = "rgba(240, 230, 206, 0.45)";
+        chartCtx.fillStyle = "rgba(240, 230, 206, 0.72)";
         chartCtx.font = "700 10px 'Segoe UI', sans-serif";
         chartCtx.textAlign = "center";
         chartCtx.textBaseline = "middle";
@@ -394,11 +494,39 @@
       chartCtx.restore();
     }
 
-    // 5. Outer brass border vignette
-    const margin = 10;
-    chartCtx.strokeStyle = "rgba(212, 166, 87, 0.25)";
-    chartCtx.lineWidth = 1;
+    // 5. Ornate double-line neatline border
+    chartCtx.strokeStyle = "rgba(212, 166, 87, 0.36)";
+    chartCtx.lineWidth = 1.5;
     chartCtx.strokeRect(margin, margin, w - margin * 2, h - margin * 2);
+    chartCtx.strokeStyle = "rgba(212, 166, 87, 0.18)";
+    chartCtx.lineWidth = 1;
+    chartCtx.strokeRect(margin + 4, margin + 4, w - (margin + 4) * 2, h - (margin + 4) * 2);
+
+    // Scale bar in bottom-left corner
+    const sbX = margin + 18;
+    const sbY = h - margin - 26;
+    const sbW = 96;
+    chartCtx.strokeStyle = "rgba(240, 230, 206, 0.45)";
+    chartCtx.lineWidth = 1.2;
+    chartCtx.beginPath();
+    chartCtx.moveTo(sbX, sbY);
+    chartCtx.lineTo(sbX + sbW, sbY);
+    chartCtx.stroke();
+    for (let i = 0; i <= 4; i++) {
+      const tx = sbX + (sbW / 4) * i;
+      chartCtx.beginPath();
+      chartCtx.moveTo(tx, sbY - 4);
+      chartCtx.lineTo(tx, sbY + 4);
+      chartCtx.stroke();
+    }
+    chartCtx.fillStyle = "rgba(240, 230, 206, 0.48)";
+    chartCtx.font = "600 9px 'Consolas', monospace";
+    chartCtx.textAlign = "left";
+    chartCtx.fillText("0", sbX - 2, sbY - 9);
+    chartCtx.textAlign = "center";
+    chartCtx.fillText("5", sbX + sbW / 2, sbY - 9);
+    chartCtx.textAlign = "right";
+    chartCtx.fillText("10 NM", sbX + sbW + 6, sbY - 9);
 
     state.chartDirty = false;
   }
@@ -652,21 +780,45 @@
     // 1. Static cached ocean chart
     ctx.drawImage(chartCache, 0, 0, w, h);
 
-    // 2. Subtle animated current / wave shimmer
+    // 2. Smooth animated ocean wave crests & coastal surf ripples
     const level = currentLevel();
     ctx.save();
-    ctx.strokeStyle = "rgba(180, 232, 240, 0.06)";
-    ctx.lineWidth = 1.2;
-    const waveSpeed = level.current && level.current.x > 0 ? 48 : 16;
-    const spacing = 120;
-    const offset = (state.elapsed * waveSpeed) % spacing;
-    for (let y = 80; y < h - 40; y += spacing) {
-      for (let x = -spacing + offset; x < w + spacing; x += spacing * 1.4) {
+    const waveSpeed = level.current && level.current.x > 0 ? 44 : 18;
+    const rowSpacing = 96;
+    const colSpacing = 148;
+    const driftX = (state.elapsed * waveSpeed) % colSpacing;
+
+    ctx.lineWidth = 1.25;
+    for (let row = 0; row * rowSpacing < h + rowSpacing; row++) {
+      const baseY = 64 + row * rowSpacing;
+      const rowOffset = (row % 2) * (colSpacing * 0.5);
+      for (let x = -colSpacing + driftX + rowOffset; x < w + colSpacing; x += colSpacing) {
+        const bob = Math.sin(state.elapsed * 1.4 + row * 1.1 + x * 0.01) * 3;
+        const y = baseY + bob;
+        ctx.strokeStyle = "rgba(190, 236, 245, 0.085)";
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.quadraticCurveTo(x + 22, y - 5, x + 44, y);
+        ctx.quadraticCurveTo(x + 20, y - 5.5, x + 40, y);
+        ctx.quadraticCurveTo(x + 56, y + 4, x + 70, y - 1);
         ctx.stroke();
       }
+    }
+
+    // Gentle expanding coastal surf ring around each island
+    for (let i = 0; i < state.shoals.length; i++) {
+      const s = state.shoals[i];
+      const phase = (state.elapsed * 0.45 + i * 0.37) % 1;
+      const surfScale = 1.04 + phase * 0.36;
+      const surfAlpha = (1 - phase) * 0.18;
+      ctx.save();
+      ctx.translate(s.cx, s.cy);
+      ctx.rotate(s.rot || 0);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, s.arx * surfScale, s.ary * surfScale, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(218, 246, 248, ${surfAlpha})`;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.restore();
     }
     ctx.restore();
 
