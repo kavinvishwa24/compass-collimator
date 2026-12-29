@@ -24,6 +24,7 @@
     hudBeacons: document.getElementById("hud-beacons"),
     hudBearing: document.getElementById("hud-bearing"),
     hudBeam: document.getElementById("hud-beam"),
+    hudScore: document.getElementById("hud-score"),
     hudTime: document.getElementById("hud-time"),
     btnMute: document.getElementById("btn-mute"),
     btnRestart: document.getElementById("btn-restart"),
@@ -109,6 +110,7 @@
     elapsed: 0,
     levelTime: 0,
     totalTime: 0,
+    score: 0,
     chartDirty: true,
     beacons: [],
     shoals: [],
@@ -239,9 +241,11 @@
       y: b.y * view.height,
       radius: b.radius,
       requiredTime: b.requiredTime,
+      maxBeamWidth: level.id === 1 ? 1.2 : 0.9,
       drift: b.drift,
       progress: 0,
       calibrated: false,
+      tooWide: false,
       pulse: Math.random() * Math.PI * 2,
     }));
 
@@ -268,6 +272,9 @@
     dom.hudBearing.textContent = `${String(deg).padStart(3, "0")}° ${degreesToCardinal(deg)}`;
     if (dom.hudBeam) {
       dom.hudBeam.textContent = `${player.beamWidth.toFixed(1)}×`;
+    }
+    if (dom.hudScore) {
+      dom.hudScore.textContent = String(state.score).padStart(4, "0");
     }
     dom.hudTime.textContent = formatTime(state.levelTime);
     dom.btnMute.textContent = audio.enabled ? "SFX ON" : "SFX OFF";
@@ -713,6 +720,8 @@
         continue;
       }
 
+      b.tooWide = false;
+
       if (player.beamActive) {
         const dx = b.x - player.x;
         const dy = b.y - player.y;
@@ -721,6 +730,13 @@
         const diff = Math.abs(normalizeAngle(angleToBeacon - player.turretAngle));
 
         if (dist <= BEAM_RANGE && diff <= effectiveHalfAngle) {
+          if (player.beamWidth > b.maxBeamWidth) {
+            // Angle matches but beam is too wide for this aperture
+            b.tooWide = true;
+            b.progress = Math.max(0, b.progress - dt * 0.35);
+            continue;
+          }
+
           lockedAny = true;
           state.activeLockId = b.id;
           b.progress = Math.min(1, b.progress + (dt / b.requiredTime) * lockSpeedMult);
@@ -733,6 +749,10 @@
           if (b.progress >= 1) {
             b.calibrated = true;
             calibratedCount++;
+            // Award points: base 200 + precision bonus for narrower beam & tighter aim
+            const precisionBonus = Math.round((2.0 - player.beamWidth) * 100);
+            const aimBonus = Math.round((1 - diff / effectiveHalfAngle) * 50);
+            state.score += 200 + precisionBonus + Math.max(0, aimBonus);
             audio.playLock();
             spawnCalibrationBurst(b.x, b.y);
           }
@@ -1040,10 +1060,18 @@
     ctx.fill();
 
     // Status label beneath aperture
-    ctx.fillStyle = isCalibrated ? "#8ef5d9" : "rgba(240, 230, 206, 0.85)";
+    ctx.fillStyle = isCalibrated
+      ? "#8ef5d9"
+      : b.tooWide
+        ? "#e06d53"
+        : "rgba(240, 230, 206, 0.85)";
     ctx.font = "700 10px 'Consolas', monospace";
     ctx.textAlign = "center";
-    ctx.fillText(isCalibrated ? `${b.id} ✓` : b.id, 0, b.radius + 22);
+    ctx.fillText(
+      isCalibrated ? `${b.id} ✓` : b.tooWide ? `NARROW ≤${b.maxBeamWidth.toFixed(1)}×` : b.id,
+      0,
+      b.radius + 22
+    );
 
     ctx.restore();
   }
