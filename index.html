@@ -126,6 +126,19 @@
           </div>
         </div>
       </div>
+
+      <!-- Game Over Overlay -->
+      <div class="overlay hidden" id="overlay-gameover">
+        <div class="panel">
+          <div class="eyebrow">MISSION FAILED</div>
+          <h2>Survey Time Expired</h2>
+          <p class="subtitle" id="gameover-stats">All reserves depleted before chart calibration completed.</p>
+          <div class="level-select">
+            <button class="btn btn-primary" id="btn-retry-level">RETRY CHART</button>
+            <button class="btn btn-secondary" id="btn-gameover-home">RESTART CHART 01</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <script src="src/levels.js"></script>

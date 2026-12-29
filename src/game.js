@@ -36,9 +36,11 @@
     overlayPause: document.getElementById("overlay-pause"),
     overlayComplete: document.getElementById("overlay-level-complete"),
     overlayVictory: document.getElementById("overlay-victory"),
+    overlayGameOver: document.getElementById("overlay-gameover"),
     completeTitle: document.getElementById("complete-title"),
     completeStats: document.getElementById("complete-stats"),
     victoryStats: document.getElementById("victory-stats"),
+    gameoverStats: document.getElementById("gameover-stats"),
     btnStart: document.getElementById("btn-start"),
     btnStart2: document.getElementById("btn-start-2"),
     btnResume: document.getElementById("btn-resume"),
@@ -46,6 +48,8 @@
     btnNextLevel: document.getElementById("btn-next-level"),
     btnReplayLevel: document.getElementById("btn-replay-level"),
     btnPlayAgain: document.getElementById("btn-play-again"),
+    btnRetryLevel: document.getElementById("btn-retry-level"),
+    btnGameoverHome: document.getElementById("btn-gameover-home"),
   };
 
   // --- Optional Web Audio synthesizer & ocean ambience ---
@@ -343,6 +347,9 @@
     dom.overlayPause.classList.toggle("hidden", state.mode !== "paused");
     dom.overlayComplete.classList.toggle("hidden", state.mode !== "level_complete");
     dom.overlayVictory.classList.toggle("hidden", state.mode !== "victory");
+    if (dom.overlayGameOver) {
+      dom.overlayGameOver.classList.toggle("hidden", state.mode !== "gameover");
+    }
   }
 
   function updateHUD() {
@@ -967,8 +974,16 @@
     // 4. Particles & ripples
     updateParticles(dt);
 
-    // 5. Check level completion
-    if (calibratedCount === state.beacons.length && state.beacons.length > 0) {
+    // 5. Check defeat (time limit expired) & victory (all targets activated)
+    const timeLimit = level.id === 1 ? 90 : 120;
+    if (state.levelTime >= timeLimit && calibratedCount < state.beacons.length) {
+      state.mode = "gameover";
+      if (dom.gameoverStats) {
+        dom.gameoverStats.textContent = `Chart ${level.code} failed (${calibratedCount}/${state.beacons.length} targets activated) before time expired.`;
+      }
+      audio.tone(180, 0.35, "sawtooth", 0.05);
+      updateOverlays();
+    } else if (calibratedCount === state.beacons.length && state.beacons.length > 0) {
       state.totalTime += state.levelTime;
       audio.playLevelComplete();
       if (state.levelIndex < LEVELS.length - 1) {
@@ -1604,8 +1619,19 @@
   dom.btnReplayLevel.addEventListener("click", () => loadLevel(state.levelIndex, "playing"));
   dom.btnPlayAgain.addEventListener("click", () => {
     state.totalTime = 0;
+    state.score = 0;
     loadLevel(0, "playing");
   });
+  if (dom.btnRetryLevel) {
+    dom.btnRetryLevel.addEventListener("click", () => loadLevel(state.levelIndex, "playing"));
+  }
+  if (dom.btnGameoverHome) {
+    dom.btnGameoverHome.addEventListener("click", () => {
+      state.totalTime = 0;
+      state.score = 0;
+      loadLevel(0, "playing");
+    });
+  }
 
   // --- Boot ---
   resize();
