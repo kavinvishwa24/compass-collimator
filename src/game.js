@@ -688,8 +688,13 @@
       player.vy = Math.min(0, player.vy);
     }
 
-    // Soft collision slide against elliptical shoals
-    for (const s of state.shoals) {
+    // Soft collision slide against elliptical shoals (shoal #1 gently patrols in Level 2)
+    for (let sIdx = 0; sIdx < state.shoals.length; sIdx++) {
+      const s = state.shoals[sIdx];
+      if (level.id === 2 && sIdx === 0) {
+        s.cx = s.x * view.width + Math.sin(state.elapsed * 0.55) * (view.width * 0.05);
+        s.cy = s.y * view.height + Math.cos(state.elapsed * 0.45) * (view.height * 0.04);
+      }
       const dx = player.x - s.cx;
       const dy = player.y - s.cy;
       const cos = Math.cos(-(s.rot || 0));
