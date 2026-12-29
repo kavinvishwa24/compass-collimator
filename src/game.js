@@ -25,6 +25,8 @@
     hudBearing: document.getElementById("hud-bearing"),
     hudBeam: document.getElementById("hud-beam"),
     hudScore: document.getElementById("hud-score"),
+    batDashFill: document.getElementById("bat-dash-fill"),
+    batBeamFill: document.getElementById("bat-beam-fill"),
     hudTime: document.getElementById("hud-time"),
     btnMute: document.getElementById("btn-mute"),
     btnRestart: document.getElementById("btn-restart"),
@@ -133,6 +135,9 @@
     drag: 3.4,
     beamActive: false,
     beamWidth: 1.0, // 0.5 (narrow/fast) .. 2.0 (wide)
+    batDash: 100,   // Battery A: high-speed dash propulsion
+    batBeam: 100,   // Battery B: collimator particle beam
+    dashing: false,
     wakeTimer: 0,
     beamEmitTimer: 0,
   };
@@ -230,6 +235,9 @@
     player.hullAngle = level.playerStart.angle;
     player.turretAngle = level.playerStart.angle;
     player.beamActive = false;
+    player.batDash = 100;
+    player.batBeam = 100;
+    player.dashing = false;
 
     state.beacons = level.beacons.map((b) => ({
       id: b.id,
@@ -275,6 +283,12 @@
     }
     if (dom.hudScore) {
       dom.hudScore.textContent = String(state.score).padStart(4, "0");
+    }
+    if (dom.batDashFill) {
+      dom.batDashFill.style.width = `${Math.round(player.batDash)}%`;
+    }
+    if (dom.batBeamFill) {
+      dom.batBeamFill.style.width = `${Math.round(player.batBeam)}%`;
     }
     dom.hudTime.textContent = formatTime(state.levelTime);
     dom.btnMute.textContent = audio.enabled ? "SFX ON" : "SFX OFF";
@@ -570,12 +584,24 @@
     if (input.keys.has("KeyA") || input.keys.has("ArrowLeft")) mx -= 1;
     if (input.keys.has("KeyD") || input.keys.has("ArrowRight")) mx += 1;
 
-    if (mx !== 0 || my !== 0) {
+    const wantDash = input.keys.has("ShiftLeft") || input.keys.has("ShiftRight");
+    const isMoving = mx !== 0 || my !== 0;
+    player.dashing = wantDash && isMoving && player.batDash > 2;
+
+    if (player.dashing) {
+      player.batDash = Math.max(0, player.batDash - 38 * dt);
+    } else {
+      // Recover dash battery faster during calm, controlled sailing
+      player.batDash = Math.min(100, player.batDash + (isMoving ? 14 : 22) * dt);
+    }
+
+    if (isMoving) {
       const len = Math.hypot(mx, my);
       mx /= len;
       my /= len;
-      player.vx += mx * player.speed * 4.2 * dt;
-      player.vy += my * player.speed * 4.2 * dt;
+      const moveSpeed = player.dashing ? player.speed * 1.9 : player.speed;
+      player.vx += mx * moveSpeed * 4.2 * dt;
+      player.vy += my * moveSpeed * 4.2 * dt;
       const targetHull = Math.atan2(my, mx);
       player.hullAngle += normalizeAngle(targetHull - player.hullAngle) * Math.min(1, dt * 8);
     }
@@ -668,7 +694,14 @@
       player.turretAngle += normalizeAngle(targetAngle - player.turretAngle) * Math.min(1, dt * 16);
     }
 
-    player.beamActive = input.mouseDown || input.keys.has("Space");
+    const wantBeam = input.mouseDown || input.keys.has("Space");
+    player.beamActive = wantBeam && player.batBeam > 1;
+    if (player.beamActive) {
+      const drainRate = 12 + player.beamWidth * 6;
+      player.batBeam = Math.max(0, player.batBeam - drainRate * dt);
+    } else {
+      player.batBeam = Math.min(100, player.batBeam + 26 * dt);
+    }
 
     // Emit traveling parallel beam particles when collimator is firing
     player.beamEmitTimer -= dt;
@@ -753,6 +786,9 @@
             const precisionBonus = Math.round((2.0 - player.beamWidth) * 100);
             const aimBonus = Math.round((1 - diff / effectiveHalfAngle) * 50);
             state.score += 200 + precisionBonus + Math.max(0, aimBonus);
+            // Controlled calibration restores both batteries
+            player.batDash = Math.min(100, player.batDash + 35);
+            player.batBeam = Math.min(100, player.batBeam + 40);
             audio.playLock();
             spawnCalibrationBurst(b.x, b.y);
           }

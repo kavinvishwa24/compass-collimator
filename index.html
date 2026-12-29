@@ -33,6 +33,14 @@
             <span class="badge-label">SCORE</span>
             <span class="badge-value mono" id="hud-score">0000</span>
           </div>
+          <div class="badge badge-battery">
+            <span class="badge-label">BAT A · DASH</span>
+            <div class="battery-track"><div class="battery-fill" id="bat-dash-fill"></div></div>
+          </div>
+          <div class="badge badge-battery">
+            <span class="badge-label">BAT B · BEAM</span>
+            <div class="battery-track"><div class="battery-fill battery-fill-beam" id="bat-beam-fill"></div></div>
+          </div>
         </div>
 
         <div class="hud-group">
@@ -49,6 +57,7 @@
       <!-- Subtle bottom control hint -->
       <footer class="hud hud-bottom" id="hud-bottom">
         <span><kbd>WASD</kbd> / <kbd>ARROWS</kbd> Sail</span>
+        <span><kbd>SHIFT</kbd> Dash</span>
         <span><kbd>MOUSE</kbd> Aim Collimator</span>
         <span><kbd>HOLD CLICK</kbd> / <kbd>SPACE</kbd> Align Beam</span>
         <span><kbd>SCROLL</kbd> / <kbd>[ ]</kbd> Beam Width</span>

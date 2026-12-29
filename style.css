@@ -101,6 +101,31 @@ body {
   line-height: 1.25;
 }
 
+.badge-battery {
+  min-width: 96px;
+  gap: 5px;
+}
+
+.battery-track {
+  width: 100%;
+  height: 8px;
+  background: rgba(6, 16, 24, 0.85);
+  border: 1px solid rgba(212, 166, 87, 0.35);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.battery-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #4db89f, #8ef5d9);
+  transition: width 0.08s linear;
+}
+
+.battery-fill-beam {
+  background: linear-gradient(90deg, #d4a657, #f2cf84);
+}
+
 .mono {
   font-family: "Consolas", "Courier New", monospace;
 }
