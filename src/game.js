@@ -1062,31 +1062,43 @@
     // 7. PlayerRig (hull + brass optical collimator)
     renderPlayerRig();
 
-    // 8. Subtle guided training hint bar on Level 1
+    // 8. Interactive step-by-step tutorial banner on Level 1
     if (state.mode === "playing" && currentLevel().id === 1) {
       const done = state.beacons.filter((b) => b.calibrated).length;
-      const hint =
-        done === 0
-          ? "TRAINING: Aim azimuth needle at N-01 · Narrow beam ≤1.2× (Scroll / [ ]) · Hold Click / Space"
-          : done === 1
-            ? "GREAT! Now calibrate E-02 · Keep beam narrow for bonus points"
-            : "FINAL TARGET: Align S-03 to complete Harbor Calibration";
+      const rotated = Math.abs(player.turretAngle - currentLevel().playerStart.angle) > 0.12;
+      const narrowed = player.beamWidth <= 1.2;
+
+      let hint;
+      if (done === 0) {
+        if (!rotated) {
+          hint = "STEP 1/3 · Rotate Compass Needle: Move Mouse or press Q / E";
+        } else if (!narrowed) {
+          hint = "STEP 2/3 · Narrow Particle Beam ≤1.2×: Scroll Wheel or press [ ]";
+        } else {
+          hint = "STEP 3/3 · Align Target N-01: Hold Left Click or Space to lock beam";
+        }
+      } else if (done === 1) {
+        hint = "TARGET N-01 ✓ · Now align E-02 (Use WASD to sail, Shift to dash)";
+      } else {
+        hint = "FINAL TARGET · Align S-03 to complete Harbor Calibration training!";
+      }
+
       ctx.save();
       ctx.font = "600 12px 'Segoe UI', sans-serif";
-      const tw = ctx.measureText(hint).width + 28;
+      const tw = ctx.measureText(hint).width + 32;
       const bx = (w - tw) / 2;
       const by = 74;
-      ctx.fillStyle = "rgba(9, 25, 34, 0.78)";
-      ctx.strokeStyle = "rgba(212, 166, 87, 0.4)";
-      ctx.lineWidth = 1;
+      ctx.fillStyle = "rgba(9, 25, 34, 0.84)";
+      ctx.strokeStyle = "rgba(242, 207, 132, 0.55)";
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.roundRect(bx, by, tw, 28, 6);
+      ctx.roundRect(bx, by, tw, 30, 7);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = "#f2cf84";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(hint, w / 2, by + 14);
+      ctx.fillText(hint, w / 2, by + 15);
       ctx.restore();
     }
   }
