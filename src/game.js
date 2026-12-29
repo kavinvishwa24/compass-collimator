@@ -982,58 +982,68 @@
   function renderBeacon(b) {
     const pulse = (Math.sin(b.pulse) + 1) * 0.5;
     const isCalibrated = b.calibrated;
+    const isCharging = !isCalibrated && b.progress > 0;
+    const aimAngle = Math.atan2(player.y - b.y, player.x - b.x);
 
     ctx.save();
     ctx.translate(b.x, b.y);
 
-    // Outer ambient ring
+    // Outer ambient glow ring
     ctx.beginPath();
-    ctx.arc(0, 0, b.radius + 8 + pulse * 6, 0, Math.PI * 2);
+    ctx.arc(0, 0, b.radius + 9 + pulse * 6, 0, Math.PI * 2);
     ctx.strokeStyle = isCalibrated
-      ? `rgba(91, 208, 179, ${0.18 + pulse * 0.16})`
-      : `rgba(242, 207, 132, ${0.16 + pulse * 0.22})`;
-    ctx.lineWidth = 1.5;
+      ? `rgba(91, 208, 179, ${0.24 + pulse * 0.2})`
+      : isCharging
+        ? `rgba(130, 255, 228, ${0.35 + pulse * 0.25})`
+        : `rgba(242, 207, 132, ${0.18 + pulse * 0.22})`;
+    ctx.lineWidth = isCharging ? 2.2 : 1.5;
     ctx.stroke();
 
     // Progress lock arc
-    if (!isCalibrated && b.progress > 0) {
+    if (isCharging) {
       ctx.beginPath();
-      ctx.arc(0, 0, b.radius + 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * b.progress);
+      ctx.arc(0, 0, b.radius + 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * b.progress);
       ctx.strokeStyle = "#5bd0b3";
       ctx.lineWidth = 3.5;
       ctx.stroke();
     }
 
-    // Buoy body
+    // Target Aperture Gate housing oriented toward incoming collimator rays
+    ctx.save();
+    ctx.rotate(aimAngle);
+
+    // Backstop chamber
     ctx.beginPath();
     ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
-    ctx.fillStyle = isCalibrated ? "rgba(24, 68, 66, 0.9)" : "rgba(18, 42, 58, 0.9)";
+    ctx.fillStyle = isCalibrated ? "rgba(20, 74, 68, 0.92)" : "rgba(14, 34, 48, 0.92)";
     ctx.fill();
     ctx.strokeStyle = isCalibrated ? "#5bd0b3" : "#d4a657";
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Crosshair ticks
-    ctx.strokeStyle = isCalibrated ? "rgba(91, 208, 179, 0.7)" : "rgba(242, 207, 132, 0.6)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-b.radius + 5, 0);
-    ctx.lineTo(b.radius - 5, 0);
-    ctx.moveTo(0, -b.radius + 5);
-    ctx.lineTo(0, b.radius - 5);
-    ctx.stroke();
+    // Dark recessed aperture opening slit on the facing side
+    const slitH = 11;
+    ctx.fillStyle = isCalibrated ? "rgba(142, 245, 217, 0.35)" : "rgba(6, 16, 24, 0.92)";
+    ctx.fillRect(0, -slitH, b.radius + 3, slitH * 2);
 
-    // Center lamp
+    // Upper & lower brass aperture jaw posts
+    ctx.fillStyle = isCalibrated ? "#5bd0b3" : "#f2cf84";
+    ctx.fillRect(b.radius - 4, -slitH - 4, 7, 4.5);
+    ctx.fillRect(b.radius - 4, slitH - 0.5, 7, 4.5);
+
+    ctx.restore();
+
+    // Center activation core
     ctx.beginPath();
-    ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
-    ctx.fillStyle = isCalibrated ? "#8ef5d9" : "#ffd685";
+    ctx.arc(0, 0, isCalibrated ? 7 : 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = isCalibrated ? "#8ef5d9" : isCharging ? "#b5fff0" : "#ffd685";
     ctx.fill();
 
-    // ID label
-    ctx.fillStyle = "rgba(240, 230, 206, 0.85)";
+    // Status label beneath aperture
+    ctx.fillStyle = isCalibrated ? "#8ef5d9" : "rgba(240, 230, 206, 0.85)";
     ctx.font = "700 10px 'Consolas', monospace";
     ctx.textAlign = "center";
-    ctx.fillText(b.id, 0, b.radius + 20);
+    ctx.fillText(isCalibrated ? `${b.id} ✓` : b.id, 0, b.radius + 22);
 
     ctx.restore();
   }
