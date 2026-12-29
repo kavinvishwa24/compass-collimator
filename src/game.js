@@ -116,6 +116,7 @@
     chartDirty: true,
     beacons: [],
     shoals: [],
+    storms: [],
     particles: [],
     ripples: [],
     lastTickTime: 0,
@@ -258,6 +259,26 @@
       tooWide: false,
       pulse: Math.random() * Math.PI * 2,
     }));
+
+    // Shifting Declination Storms (1 on Chart 01, 2 on Chart 02)
+    const stormCount = level.id === 1 ? 1 : 2;
+    state.storms = [];
+    for (let i = 0; i < stormCount; i++) {
+      const sx = (0.34 + i * 0.32) * view.width;
+      const sy = (0.38 + (i % 2) * 0.24) * view.height;
+      state.storms.push({
+        x: sx,
+        y: sy,
+        startX: sx,
+        startY: sy,
+        nextX: sx,
+        nextY: sy,
+        radius: level.id === 1 ? 56 : 52,
+        phase: "hold", // 'hold' | 'warn' | 'move'
+        timer: 4.5 + i * 1.8,
+        angle: Math.random() * Math.PI * 2,
+      });
+    }
 
     syncLevelGeometry();
     state.chartDirty = true;
@@ -753,11 +774,53 @@
       }
     }
 
-    // 3. Update beacons & collimator beam lock
+    // 3. Update shifting declination storms
+    for (const st of state.storms) {
+      st.angle += dt * 1.2;
+      st.timer -= dt;
+      if (st.phase === "hold" && st.timer <= 0) {
+        st.phase = "warn";
+        st.timer = 2.0; // 2-second warning indicator before shift
+        st.nextX = clamp(0.18 + Math.random() * 0.64, 0.18, 0.82) * view.width;
+        st.nextY = clamp(0.22 + Math.random() * 0.56, 0.22, 0.78) * view.height;
+      } else if (st.phase === "warn" && st.timer <= 0) {
+        st.phase = "move";
+        st.timer = 1.6;
+        st.startX = st.x;
+        st.startY = st.y;
+      } else if (st.phase === "move") {
+        const t = 1 - Math.max(0, st.timer) / 1.6;
+        const ease = t * t * (3 - 2 * t);
+        st.x = st.startX + (st.nextX - st.startX) * ease;
+        st.y = st.startY + (st.nextY - st.startY) * ease;
+        if (st.timer <= 0) {
+          st.phase = "hold";
+          st.timer = 5.0;
+        }
+      }
+    }
+
+    // 4. Update beacons & collimator beam lock
     let lockedAny = false;
     let calibratedCount = 0;
     const effectiveHalfAngle = BEAM_HALF_ANGLE * player.beamWidth;
     const lockSpeedMult = 1.15 - (player.beamWidth - 0.5) * 0.25; // narrower beam locks slightly faster
+
+    const isSegmentBlockedByStorm = (x1, y1, x2, y2) => {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq < 1) return false;
+      for (const st of state.storms) {
+        const t = clamp(((st.x - x1) * dx + (st.y - y1) * dy) / lenSq, 0, 1);
+        const cx = x1 + t * dx;
+        const cy = y1 + t * dy;
+        if (Math.hypot(st.x - cx, st.y - cy) < st.radius * 0.88) {
+          return true;
+        }
+      }
+      return false;
+    };
 
     for (const b of state.beacons) {
       b.pulse += dt * 2.4;
@@ -785,6 +848,10 @@
         const diff = Math.abs(normalizeAngle(angleToBeacon - player.turretAngle));
 
         if (dist <= BEAM_RANGE && diff <= effectiveHalfAngle) {
+          if (isSegmentBlockedByStorm(player.x, player.y, b.x, b.y)) {
+            b.progress = Math.max(0, b.progress - dt * 0.45);
+            continue;
+          }
           if (player.beamWidth > b.maxBeamWidth) {
             // Angle matches but beam is too wide for this aperture
             b.tooWide = true;
@@ -962,7 +1029,10 @@
     }
     ctx.globalAlpha = 1;
 
-    // 5. Collimator beam (behind turret)
+    // 5. Shifting declination storms
+    renderStorms();
+
+    // 6. Collimator beam (behind turret)
     renderCollimatorBeam();
 
     // 6. Sea beacons
@@ -972,6 +1042,61 @@
 
     // 7. PlayerRig (hull + brass optical collimator)
     renderPlayerRig();
+  }
+
+  function renderStorms() {
+    for (const st of state.storms) {
+      // Warning indicator arrow & ghost ring before storm shifts
+      if (st.phase === "warn") {
+        const pulse = (Math.sin(state.elapsed * 10) + 1) * 0.5;
+        ctx.save();
+        ctx.setLineDash([7, 7]);
+        ctx.strokeStyle = `rgba(242, 168, 92, ${0.45 + pulse * 0.4})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(st.x, st.y);
+        ctx.lineTo(st.nextX, st.nextY);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(st.nextX, st.nextY, st.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // Active declination storm vortex
+      ctx.save();
+      ctx.translate(st.x, st.y);
+
+      const grad = ctx.createRadialGradient(0, 0, 8, 0, 0, st.radius);
+      grad.addColorStop(0, "rgba(18, 28, 46, 0.85)");
+      grad.addColorStop(0.65, "rgba(92, 62, 128, 0.45)");
+      grad.addColorStop(1, "rgba(92, 62, 128, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, st.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating magnetic interference rings
+      ctx.rotate(st.angle);
+      ctx.strokeStyle = st.phase === "warn" ? "rgba(242, 168, 92, 0.72)" : "rgba(188, 148, 240, 0.5)";
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([14, 10]);
+      ctx.beginPath();
+      ctx.arc(0, 0, st.radius * 0.78, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.rotate(-st.angle);
+      ctx.fillStyle = "rgba(240, 230, 206, 0.65)";
+      ctx.font = "700 9px 'Consolas', monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(st.phase === "warn" ? "SHIFTING" : "STORM", 0, 0);
+
+      ctx.restore();
+    }
   }
 
   function renderCollimatorBeam() {
