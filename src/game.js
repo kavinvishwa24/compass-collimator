@@ -149,6 +149,11 @@
     return Math.round(deg) % 360;
   }
 
+  function degreesToCardinal(deg) {
+    const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    return dirs[Math.round(deg / 45) % 8];
+  }
+
   function formatTime(seconds) {
     const s = Math.max(0, Math.floor(seconds));
     const m = Math.floor(s / 60);
@@ -257,7 +262,7 @@
     dom.hudLevel.textContent = `${level.code} / 0${LEVELS.length}`;
     dom.hudBeacons.textContent = `${calibratedCount} / ${state.beacons.length}`;
     const deg = angleToCompassDegrees(player.turretAngle);
-    dom.hudBearing.textContent = `${String(deg).padStart(3, "0")}°`;
+    dom.hudBearing.textContent = `${String(deg).padStart(3, "0")}° ${degreesToCardinal(deg)}`;
     dom.hudTime.textContent = formatTime(state.levelTime);
     dom.btnMute.textContent = audio.enabled ? "SFX ON" : "SFX OFF";
   }
@@ -1007,16 +1012,46 @@
 
     ctx.restore();
 
-    // 2. Rotating brass compass ring around rig
+    // 2. Rotating brass compass ring with degree ticks & azimuth needle
+    const ringR = player.radius + 9;
     ctx.beginPath();
-    ctx.arc(0, 0, player.radius + 8, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(212, 166, 87, 0.38)";
-    ctx.lineWidth = 1.2;
+    ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(212, 166, 87, 0.48)";
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // 3. Optical Collimator Turret (rotates toward aim)
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      const major = i % 3 === 0;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (ringR - (major ? 4.5 : 2.5)), Math.sin(a) * (ringR - (major ? 4.5 : 2.5)));
+      ctx.lineTo(Math.cos(a) * ringR, Math.sin(a) * ringR);
+      ctx.strokeStyle = major ? "rgba(242, 207, 132, 0.72)" : "rgba(212, 166, 87, 0.35)";
+      ctx.lineWidth = major ? 1.4 : 1;
+      ctx.stroke();
+    }
+
+    // 3. Azimuth Needle & Optical Collimator Turret (rotates toward aim)
     ctx.save();
     ctx.rotate(player.turretAngle);
+
+    // Forward red/brass azimuth pointer needle
+    ctx.beginPath();
+    ctx.moveTo(ringR + 10, 0);
+    ctx.lineTo(6, -3.6);
+    ctx.lineTo(6, 3.6);
+    ctx.closePath();
+    ctx.fillStyle = player.beamActive ? "#5bd0b3" : "#e06d53";
+    ctx.fill();
+
+    // Rear ivory counterweight tail
+    ctx.beginPath();
+    ctx.moveTo(-(ringR + 5), 0);
+    ctx.lineTo(-6, -2.8);
+    ctx.lineTo(-6, 2.8);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(240, 230, 206, 0.78)";
+    ctx.fill();
 
     // Turret base
     ctx.beginPath();
